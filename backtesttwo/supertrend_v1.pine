@@ -1,0 +1,30 @@
+//@version=6
+// ─── Stochastic(7,3,3) <20/>80 Mean Reversion ───
+// Timeframe: M15
+// Ranking: #1 across 6 forex pairs (Score=0.1093)
+//
+strategy("Stoch(7,3) <20/>80 [M15]", shorttitle="Stoch-M15", overlay=true,
+   initial_capital=10000, default_qty_type=strategy.percent_of_equity,
+   default_qty_value=100, pyramiding=0)
+
+K_PERIOD = input.int(7, "%K Period")
+K_SMOOTH = input.int(3, "%K Smoothing")
+D_PERIOD = input.int(3, "%D Period")
+OVERSOLD = input.int(20, "Oversold Threshold")
+OVERBOUGHT = input.int(80, "Overbought Threshold")
+
+k = ta.stoch(close, high, low, K_PERIOD)
+d = ta.sma(k, D_PERIOD)
+
+long_cond  = k < OVERSOLD and d < OVERSOLD
+short_cond = k > OVERBOUGHT and d > OVERBOUGHT
+
+if long_cond
+    strategy.entry("Long", strategy.long)
+if short_cond
+    strategy.entry("Short", strategy.short)
+
+plot(k, "%K", color.blue)
+plot(d, "%D", color.red)
+hline(OVERSOLD, "Oversold", color.green, hline.style_dashed)
+hline(OVERBOUGHT, "Overbought", color.red, hline.style_dashed)

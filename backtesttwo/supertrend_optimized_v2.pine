@@ -1,0 +1,63 @@
+//@version=6
+strategy("SuperTrend(7,2) + SMA200 + Choppiness Filter", shorttitle="STv2 Opt", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, pyramiding=0)
+
+// ─── Parameters ───
+st_period = input.int(7, "ST Period")
+st_mult   = input.float(2.0, "ST Multiplier")
+sma_len   = input.int(200, "SMA Trend Filter")
+chop_per  = input.int(14, "Choppiness Period")
+chop_th   = input.float(38.2, "Choppiness Threshold")
+
+// ─── SuperTrend ───
+hl2 = (high + low) / 2
+atr = ta.atr(st_period)
+upper = hl2 + st_mult * atr
+lower = hl2 - st_mult * atr
+
+var float supertrend = na
+var int direction = 1
+
+up = lower
+lo = upper
+
+if na(supertrend)
+    supertrend := lower
+    direction := 1
+else
+    if close[1] <= up[1]
+        up := math.min(up, up[1])
+    if close[1] >= lo[1]
+        lo := math.max(lo, lo[1])
+    if close > up
+        direction := 1
+    else if close < lo
+        direction := -1
+    else
+        direction := direction[1]
+    supertrend := direction == 1 ? lo : up
+
+// ─── SMA Trend Filter ───
+sma_val = ta.sma(close, sma_len)
+trend_ok = (direction == 1 and close > sma_val) or (direction == -1 and close < sma_val)
+
+// ─── Choppiness Index ───
+tr_sum = math.sum(ta.tr, chop_per)
+hi_lo = ta.highest(chop_per) - ta.lowest(chop_per)
+ci = 100 * math.log10(tr_sum / (hi_lo + 1e-10)) / math.log10(chop_per)
+chop_ok = ci < chop_th
+
+// ─── Entry Conditions ───
+enter_long  = trend_ok and chop_ok and direction == 1
+enter_short = trend_ok and chop_ok and direction == -1
+
+// ─── Execution ───
+if enter_long
+    strategy.entry("Long", strategy.long)
+if enter_short
+    strategy.entry("Short", strategy.short)
+
+// ─── Plots ───
+plot(supertrend, "ST", direction == 1 ? color.lime : color.red, 2)
+plot(sma_val, "SMA200", color.blue, 1)
+hline(80, "CI Overbought", color.gray, hline.style_dotted)
+hline(38.2, "CI Threshold", color.orange, hline.style_dashed)
